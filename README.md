@@ -8,7 +8,7 @@ Static site with Cloudflare Pages Functions, D1 metadata, and private R2 file st
 2. Create a D1 database named `abyssal-assets` and an R2 bucket named `abyssal-assets`.
 3. Replace `REPLACE_WITH_D1_DATABASE_ID` in `wrangler.toml` with the database ID.
 4. Apply the migration: `npx wrangler d1 migrations apply abyssal-assets --remote`.
-5. In the Pages project settings, add bindings for D1 (`DB`) and R2 (`ASSETS`) in both Production and Preview. The R2 bucket stays private.
+5. In the Pages project settings, add bindings for D1 (`DB`) and R2 (`R2_BUCKET`) in both Production and Preview. The R2 bucket stays private.
 6. Add a strong `ADMIN_TOKEN` secret to the Pages project in Production and Preview. Set it with the Cloudflare dashboard or `npx wrangler pages secret put ADMIN_TOKEN`.
 7. Deploy the project. Visit `/admin.html`, enter the secret, and upload an archive.
 
