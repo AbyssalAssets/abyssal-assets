@@ -5,9 +5,9 @@ compatibility_date = "2026-12-18"
 [[d1_databases]]
 binding = "DB"
 database_name = "abyssal-assets"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "981bc078-9482-48f3-ab8c-770831304dba"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
-binding = "ASSETS"
+binding = "R2_BUCKET"
 bucket_name = "abyssal-assets"
