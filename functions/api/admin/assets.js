@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   if (!authorized(request, env)) return json({ error: "Unauthorized" }, 401);
-  if (!env.DB || !env.ASSETS) return json({ error: "D1 and R2 bindings are not configured." }, 503);
+  if (!env.DB || !env.R2_BUCKET) return json({ error: "D1 and R2 bindings are not configured." }, 503);
 
   let form;
   try { form = await request.formData(); } catch { return json({ error: "Expected multipart form data." }, 400); }
@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
   if (!slug) return json({ error: "Enter a valid title or slug." }, 400);
 
   const objectKey = `downloads/${slug}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-  await env.ASSETS.put(objectKey, file.stream(), {
+  await env.R2_BUCKET.put(objectKey, file.stream(), {
     httpMetadata: { contentType: "application/octet-stream" },
     customMetadata: { originalName: file.name.slice(0, 180) },
   });
@@ -43,7 +43,7 @@ export async function onRequestPost({ request, env }) {
       objectKey, file.name.slice(0, 180), file.size
     ).run();
   } catch (error) {
-    await env.ASSETS.delete(objectKey);
+    await env.R2_BUCKET.delete(objectKey);
     if (String(error).includes("UNIQUE")) return json({ error: "That slug is already in use." }, 409);
     throw error;
   }
@@ -52,12 +52,12 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestDelete({ request, env }) {
   if (!authorized(request, env)) return json({ error: "Unauthorized" }, 401);
-  if (!env.DB || !env.ASSETS) return json({ error: "D1 and R2 bindings are not configured." }, 503);
+  if (!env.DB || !env.R2_BUCKET) return json({ error: "D1 and R2 bindings are not configured." }, 503);
   const body = await request.json().catch(() => null);
   const slug = body && typeof body.slug === "string" ? body.slug : "";
   const asset = await env.DB.prepare("SELECT object_key FROM assets WHERE slug = ?").bind(slug).first();
   if (!asset) return json({ error: "Asset not found." }, 404);
   await env.DB.prepare("DELETE FROM assets WHERE slug = ?").bind(slug).run();
-  await env.ASSETS.delete(asset.object_key);
+  await env.R2_BUCKET.delete(asset.object_key);
   return json({ ok: true });
 }
