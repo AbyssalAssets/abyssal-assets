@@ -6,7 +6,7 @@ export async function onRequestGet({ params, env }) {
   if (!asset) return new Response("Not found.", { status: 404 });
   const object = await env.ASSETS.get(asset.object_key);
   if (!object) return new Response("File not found.", { status: 404 });
-  const safeName = asset.file_name.replace(/[\r\n"\\]/g, "_");
+  const safeName = asset.file_name.replace(/[^\x20-\x7E]|["\\]/g, "_");
   return new Response(object.body, {
     headers: {
       "content-type": "application/octet-stream",
