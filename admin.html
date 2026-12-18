@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#050812">
+<title>Admin · Abyssal Assets</title>
+<style>
+:root{color-scheme:dark;--bg:#050812;--panel:#0b1423;--line:#20304a;--text:#f3f6ff;--muted:#8998b2;--blue:#438cff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#123c7830,transparent 40%),var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif}.shell{width:min(900px,100% - 32px);margin:48px auto}.head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.head h1{font-size:24px;margin:0}.muted{color:var(--muted);font-size:13px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:6px}.wide{grid-column:1/-1}label{font-size:12px;color:#b8c7dc}input,select,textarea{width:100%;color:var(--text);background:#07101d;border:1px solid var(--line);border-radius:9px;padding:11px;font:inherit}textarea{min-height:90px;resize:vertical}input[type=checkbox]{width:auto}.check{display:flex;align-items:center;gap:8px}.button{border:0;border-radius:9px;padding:11px 15px;color:white;background:linear-gradient(110deg,#286fe0,#3d91fa);font-weight:700;cursor:pointer}.secondary{background:#15243a;border:1px solid #2a3b58}.danger{background:#592735}.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.message{min-height:22px;color:#9acbff}.row{display:flex;justify-content:space-between;align-items:center;gap:15px;border-top:1px solid var(--line);padding:13px 0}.row:first-child{border:0}.row small{display:block;color:var(--muted)}[hidden]{display:none!important}@media(max-width:600px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.shell{margin-top:25px}}
+</style>
+</head>
+<body><main class="shell">
+<header class="head"><div><h1>Abyssal Assets · Admin</h1><div class="muted">Manage published creations and downloadable files.</div></div><a class="muted" href="/">View site ↗</a></header>
+<section class="panel" id="login"><h2>Admin access</h2><p class="muted">Enter the ADMIN_TOKEN configured in your Cloudflare Pages environment.</p><div class="actions"><input id="token" type="password" autocomplete="current-password" placeholder="Admin token" aria-label="Admin token"><button class="button" id="connect">Connect</button></div><p class="message" id="loginMessage" role="status"></p></section>
+<div id="app" hidden>
+<section class="panel"><div class="head"><div><h2>Upload a creation</h2><div class="muted">Archive formats only · maximum 20 MiB per file</div></div><button class="button secondary" id="logout">Log out</button></div>
+<form id="uploadForm" class="grid">
+<div class="field"><label for="title">Title *</label><input id="title" name="title" maxlength="100" required></div>
+<div class="field"><label for="slug">URL slug (optional)</label><input id="slug" name="slug" placeholder="generated-from-title"></div>
+<div class="field"><label for="category">Category *</label><select id="category" name="category"><option>Mod</option><option>Resource Pack</option><option>Map</option><option>Other</option></select></div>
+<div class="field"><label for="version">Game version / requirements</label><input id="version" name="version" maxlength="80" placeholder="e.g. Minecraft 1.21"></div>
+<div class="field wide"><label for="description">Short description</label><input id="description" name="description" maxlength="500"></div>
+<div class="field wide"><label for="details">Full details</label><textarea id="details" name="details" maxlength="5000"></textarea></div>
+<div class="field"><label for="symbol">Card symbol</label><input id="symbol" name="symbol" maxlength="8" value="◇"></div>
+<div class="field"><label for="file">Download file *</label><input id="file" name="file" type="file" accept=".zip,.jar,.mcaddon,.mcpack,.mrpack" required></div>
+<label class="check wide"><input name="featured" type="checkbox" value="true"> Show in selected creations</label>
+<div class="actions wide"><button class="button" type="submit">Upload and publish</button><span class="message" id="uploadMessage" role="status"></span></div>
+</form></section>
+<section class="panel"><div class="head"><div><h2>Published creations</h2><div class="muted">Removing an item deletes its D1 record and R2 file.</div></div><button class="button secondary" id="refresh">Refresh</button></div><div id="assetList" class="muted">Connect to load creations.</div></section>
+</div></main>
+<script>
+const tokenInput=document.getElementById('token'), login=document.getElementById('login'), app=document.getElementById('app');
+let token=sessionStorage.getItem('aa-admin-token')||'';
+tokenInput.value=token;
+function headers(){return {Authorization:'Bearer '+token}}
+async function connect(){token=tokenInput.value.trim();if(!token)return;sessionStorage.setItem('aa-admin-token',token);const response=await fetch('/api/admin/assets',{headers:headers()});if(!response.ok){document.getElementById('loginMessage').textContent=response.status===401?'Token was not accepted.':'Could not connect to the upload API.';return}login.hidden=true;app.hidden=false;loadAssets()}
+async function loadAssets(){const box=document.getElementById('assetList');box.textContent='Loading…';try{const response=await fetch('/api/admin/assets',{headers:headers()});if(!response.ok)throw new Error('Session expired. Please reconnect.');const data=await response.json();box.innerHTML='';if(!data.assets.length){box.textContent='No creations have been published yet.';return}for(const asset of data.assets){const row=document.createElement('div');row.className='row';const info=document.createElement('div');info.innerHTML='<strong></strong><small></small>';info.querySelector('strong').textContent=asset.title;info.querySelector('small').textContent=asset.category+' · '+asset.file_name+' · '+(asset.file_size/1048576).toFixed(1)+' MiB';const remove=document.createElement('button');remove.className='button danger';remove.textContent='Remove';remove.onclick=()=>removeAsset(asset.slug);row.append(info,remove);box.append(row)}}catch(error){box.textContent=error.message}}
+async function removeAsset(slug){if(!confirm('Remove this creation and its uploaded file?'))return;const response=await fetch('/api/admin/assets',{method:'DELETE',headers:{...headers(),'content-type':'application/json'},body:JSON.stringify({slug})});if(!response.ok){alert('Could not remove this creation.');return}loadAssets()}
+document.getElementById('connect').onclick=connect;document.getElementById('token').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});document.getElementById('refresh').onclick=loadAssets;document.getElementById('logout').onclick=()=>{sessionStorage.removeItem('aa-admin-token');token='';login.hidden=false;app.hidden=true;tokenInput.value=''};
+document.getElementById('uploadForm').addEventListener('submit',async event=>{event.preventDefault();const message=document.getElementById('uploadMessage');const button=event.currentTarget.querySelector('[type=submit]');button.disabled=true;message.textContent='Uploading…';try{const response=await fetch('/api/admin/assets',{method:'POST',headers:headers(),body:new FormData(event.currentTarget)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Upload failed.');event.currentTarget.reset();document.getElementById('symbol').value='◇';message.textContent='Published successfully.';loadAssets()}catch(error){message.textContent=error.message}finally{button.disabled=false}});
+if(token)connect();
+</script></body></html>
