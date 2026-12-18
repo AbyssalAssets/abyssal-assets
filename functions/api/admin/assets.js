@@ -1,7 +1,8 @@
-import { authorized, json, slugify, validFile, MAX_UPLOAD_BYTES } from "../../_lib/admin.js";
+import { authorized, json, slugify, validFile } from "../../_lib/admin.js";
 
 export async function onRequestGet({ request, env }) {
   if (!authorized(request, env)) return json({ error: "Unauthorized" }, 401);
+  if (!env.DB) return json({ error: "D1 binding is not configured." }, 503);
   const { results } = await env.DB.prepare(
     "SELECT slug, title, category, version, file_name, file_size, created_at FROM assets ORDER BY created_at DESC"
   ).all();
@@ -51,7 +52,9 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestDelete({ request, env }) {
   if (!authorized(request, env)) return json({ error: "Unauthorized" }, 401);
-  const { slug } = await request.json().catch(() => ({}));
+  if (!env.DB || !env.ASSETS) return json({ error: "D1 and R2 bindings are not configured." }, 503);
+  const body = await request.json().catch(() => null);
+  const slug = body && typeof body.slug === "string" ? body.slug : "";
   const asset = await env.DB.prepare("SELECT object_key FROM assets WHERE slug = ?").bind(slug).first();
   if (!asset) return json({ error: "Asset not found." }, 404);
   await env.DB.prepare("DELETE FROM assets WHERE slug = ?").bind(slug).run();
