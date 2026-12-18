@@ -1,3 +1,6 @@
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = new Set(["zip", "jar", "mcaddon", "mcpack", "mrpack"]);
+
 export function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -21,16 +24,9 @@ export function slugify(value) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
 }
 
-export function isGitHubReleaseUrl(value) {
-  try {
-    const url = new URL(value);
-    const path = decodeURIComponent(url.pathname);
-    return url.protocol === "https:" &&
-      url.hostname === "github.com" &&
-      !url.username && !url.password && !url.search && !url.hash &&
-      path.toLowerCase().startsWith("/abyssalassets/abyssal-assets/releases/download/") &&
-      /\.(zip|jar)$/i.test(path);
-  } catch {
-    return false;
-  }
+export function validFile(file) {
+  const extension = file.name.split(".").pop().toLowerCase();
+  return file.size > 0 && file.size <= MAX_UPLOAD_BYTES && ALLOWED_EXTENSIONS.has(extension);
 }
+
+export { MAX_UPLOAD_BYTES };
