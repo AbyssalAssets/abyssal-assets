@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE INDEX IF NOT EXISTS comments_slug ON comments(slug, created_at);

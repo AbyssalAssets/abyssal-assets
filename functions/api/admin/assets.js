@@ -24,6 +24,12 @@ export async function onRequestPost({ request, env }) {
   const slug = slugify(String(form.get("slug") || title));
   if (!slug) return json({ error: "Enter a valid title or slug." }, 400);
 
+  const icon = form.get("icon");
+  const shots = form.getAll("shots");
+  const images = [...(icon instanceof File ? [["icon", icon]] : []), ...shots.map((f) => ["shot", f])];
+  if (shots.length > 4 || images.some(([, f]) => !(f instanceof File) || !["image/webp", "image/png", "image/jpeg"].includes(f.type) || f.size > 500 * 1024))
+    return json({ error: "Use up to 4 screenshots, each image under 500 KB." }, 400);
+
   const objectKey = `downloads/${slug}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   await env.R2_BUCKET.put(objectKey, file.stream(), {
     httpMetadata: { contentType: "application/octet-stream" },
@@ -47,6 +53,11 @@ export async function onRequestPost({ request, env }) {
     if (String(error).includes("UNIQUE")) return json({ error: "That slug is already in use." }, 409);
     throw error;
   }
+  for (const [kind, image] of images) {
+    const id = crypto.randomUUID();
+    await env.R2_BUCKET.put(`images/${id}`, image.stream(), { httpMetadata: { contentType: image.type } });
+    await env.DB.prepare("INSERT INTO images (id, slug, kind) VALUES (?, ?, ?)").bind(id, slug, kind).run();
+  }
   return json({ ok: true, slug }, 201);
 }
 
@@ -57,6 +68,10 @@ export async function onRequestDelete({ request, env }) {
   const slug = body && typeof body.slug === "string" ? body.slug : "";
   const asset = await env.DB.prepare("SELECT object_key FROM assets WHERE slug = ?").bind(slug).first();
   if (!asset) return json({ error: "Asset not found." }, 404);
+  const { results } = await env.DB.prepare("SELECT id FROM images WHERE slug = ?").bind(slug).all();
+  for (const image of results) await env.R2_BUCKET.delete(`images/${image.id}`);
+  await env.DB.prepare("DELETE FROM images WHERE slug = ?").bind(slug).run();
+  await env.DB.prepare("DELETE FROM comments WHERE slug = ?").bind(slug).run();
   await env.DB.prepare("DELETE FROM assets WHERE slug = ?").bind(slug).run();
   await env.R2_BUCKET.delete(asset.object_key);
   return json({ ok: true });
